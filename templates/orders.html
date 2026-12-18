@@ -106,6 +106,9 @@
         <label class="ofd-field"><span>أعلى مبلغ</span>
           <input type="number" id="filterAmountMax" min="0" step="any" inputmode="decimal">
         </label>
+        <label class="ofd-field"><span>مصدر الطلب</span>
+          <select id="filterStoreExchange"><option value="">كل الطلبات</option><option value="1">استبدال من المتجر</option></select>
+        </label>
         <label class="ofd-field"><span>الحالة</span>
           <select id="filterStatus">
             <option value="">الكل</option>
@@ -4795,7 +4798,7 @@
   }
 
   function updateOrdersFilterBadge() {
-    const ids = ["filterCity", "filterStatus", "filterPayment", "filterEmployee", "filterShipping", "filterDeliveryAgent", "filterScheduledDate", "filterDateFrom", "filterDateTo", "filterAmountMin", "filterAmountMax", "filterInstallmentType", "filterInstallmentStatus"];
+    const ids = ["filterCity", "filterStatus", "filterStoreExchange", "filterPayment", "filterEmployee", "filterShipping", "filterDeliveryAgent", "filterScheduledDate", "filterDateFrom", "filterDateTo", "filterAmountMin", "filterAmountMax", "filterInstallmentType", "filterInstallmentStatus"];
     const active = ids.filter(id => document.getElementById(id)?.value).length;
     const badge = document.getElementById("ofdFilterCount");
     if (!badge) return;
@@ -5024,6 +5027,7 @@
   function isOrdersExternalFilterPresent() {
     return !!(
       document.getElementById("filterCity")?.value ||
+      document.getElementById("filterStoreExchange")?.value ||
       document.getElementById("filterStatus")?.value ||
       document.getElementById("filterPayment")?.value ||
       document.getElementById("filterEmployee")?.value ||
@@ -5038,6 +5042,7 @@
   function doesOrdersExternalFilterPass(node) {
     const d = node.data || {};
 
+    if (document.getElementById("filterStoreExchange")?.value && !isStoreExchange(d)) return false;
     if (!passesOrdersCityFilter(d.city)) return false;
 
     const status = document.getElementById("filterStatus")?.value || "";
@@ -5097,6 +5102,7 @@
     const deliveryAgent = document.getElementById('filterDeliveryAgent')?.value || '';
     const createdDate = document.getElementById('filterScheduledDate')?.value || '';
     if (search) params.set('search', search);
+    if (document.getElementById('filterStoreExchange')?.value) params.set('store_exchange','1');
     if (status) params.set('status', status);
     if (payment) params.set('payment', payment);
     if (employee) params.set('employee', employee);
@@ -5226,6 +5232,9 @@
 
   window.ordersGoToPage = ordersGoToPage;
 
+  function isStoreExchange(row) {
+    return String(row?.note || '').startsWith('طلب من متجر المنتجات | COD | استبدال من المتجر |');
+  }
   function applyFilters() {
     updateOrdersFilterBadge();
     if (!gridApi) return;
@@ -5297,7 +5306,7 @@
 
 
   function clearFilters() {
-    ['searchInput', 'filterCity', 'filterStatus', 'filterPayment', 'filterEmployee', 'filterShipping', 'filterDeliveryAgent', 'filterScheduledDate', 'filterInstallmentType', 'filterInstallmentStatus', 'filterDateFrom', 'filterDateTo', 'filterAmountMin', 'filterAmountMax'].forEach(id => {
+    ['searchInput', 'filterCity', 'filterStatus', 'filterStoreExchange', 'filterPayment', 'filterEmployee', 'filterShipping', 'filterDeliveryAgent', 'filterScheduledDate', 'filterInstallmentType', 'filterInstallmentStatus', 'filterDateFrom', 'filterDateTo', 'filterAmountMin', 'filterAmountMax'].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.value = "";
     });
@@ -8604,7 +8613,19 @@
       },
       { headerName: "التاريخ", field: "date", width: 160 },
       { headerName: "الباركود", field: "barcode", width: 140 },
-      { headerName: "الاسم", field: "customer_name", width: 150 },
+      { headerName: "الاسم", field: "customer_name", width: 210,
+        cellRenderer: p => {
+          const name = document.createElement('span');
+          name.textContent = p.value || '';
+          if (isStoreExchange(p.data)) {
+            const tag = document.createElement('b');
+            tag.style.cssText='background:#c7f7e5;color:#08493b;padding:2px 6px;border-radius:7px;margin-left:6px;font-size:11px';
+            tag.textContent='استبدال من المتجر';
+            name.prepend(tag);
+            name.title=p.data.note;
+          }
+          return name;
+        } },
       { headerName: "الرقم", field: "phone", width: 130 },
       { headerName: "الرقم الآخر", field: "phone2", width: 130, hide: true },
       { headerName: {{ ('Order lines' if current_lang == 'en' else 'بنود الطلب')|tojson }}, field: "quantity", width: 110, filter: 'agNumberColumnFilter' },
@@ -8903,7 +8924,7 @@
     }, 500);
 
     // Add event listeners
-    ['searchInput', 'filterCity', 'filterStatus', 'filterPayment', 'filterEmployee', 'filterShipping', 'filterDeliveryAgent', 'filterScheduledDate', 'filterInstallmentType', 'filterInstallmentStatus', 'filterDateFrom', 'filterDateTo', 'filterAmountMin', 'filterAmountMax'].forEach(id => {
+    ['searchInput', 'filterCity', 'filterStatus', 'filterStoreExchange', 'filterPayment', 'filterEmployee', 'filterShipping', 'filterDeliveryAgent', 'filterScheduledDate', 'filterInstallmentType', 'filterInstallmentStatus', 'filterDateFrom', 'filterDateTo', 'filterAmountMin', 'filterAmountMax'].forEach(id => {
       document.getElementById(id)?.addEventListener("change", applyFilters);
     });
     document.getElementById("searchInput")?.addEventListener("keyup", applyFilters);
