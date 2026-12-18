@@ -20,17 +20,20 @@ jobs:
         with:
           sparse-checkout: desktop/finora_management
           sparse-checkout-cone-mode: false
-      - name: Remove broken gitlink from ephemeral checkout and clear checkout credentials
+      - name: Clear ephemeral checkout metadata
         working-directory: .
         shell: bash
         run: |
-          git update-index --force-remove supermaxi
-          git config --local --unset-all includeIf.gitdir:$(git rev-parse --absolute-git-dir).path || true
           rm -rf .git
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - run: npm ci --no-audit --no-fund
+      - name: Use default preview icon when local branding is absent
+        run: |
+          if (!(Test-Path build/icon.ico)) {
+            node -e "const f='electron-builder.win10.json';const c=require('./'+f);delete c.win.icon;for(const k of ['installerIcon','uninstallerIcon','installerHeaderIcon']) delete c.nsis[k];require('fs').writeFileSync(f,JSON.stringify(c))"
+          }
       - run: npm run dist:win10 -- --publish never
       - uses: actions/upload-artifact@v4
         with:
