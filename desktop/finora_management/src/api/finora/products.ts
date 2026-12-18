@@ -20,6 +20,7 @@ export const productRowSchema = z.object({
   quantity: z.number(),
   low_stock_threshold: z.number(),
   stock_state: z.enum(STOCK_STATES),
+  exchange_status: z.string().optional(),
   active: z.boolean(),
 });
 export type ProductRow = z.infer<typeof productRowSchema>;
@@ -34,6 +35,7 @@ const pageSchema = z.object({
   stats: z.object({ total: z.number(), available: z.number(), low: z.number(), out: z.number() }),
   categories: z.array(z.string()),
   brands: z.array(z.string()).optional().default([]),
+  exchange_supported: z.boolean().optional(),
   branch_scope_label: z.string(),
 });
 export type ProductsPage = z.infer<typeof pageSchema>;
@@ -70,6 +72,7 @@ export const productDetailsSchema = z.object({
   buy_price: num,
   sale_price: num,
   exchange_sale_price: z.number().nullable().optional().default(null),
+  exchange_visible: z.boolean().optional(),
   trade_in_sales_enabled: z.boolean().optional(),
   editor_settings_supported: z.boolean().optional().default(false),
   pos_visible: z
@@ -130,6 +133,7 @@ export interface ProductFields {
   buy_price?: number;
   sale_price?: number;
   exchange_sale_price?: number;
+  exchange_visible?: boolean;
   pos_visible?: boolean;
   store_visible?: boolean;
   low_stock_threshold?: number;
@@ -197,6 +201,7 @@ export interface ProductsQuery {
   search?: string;
   category?: string;
   stock?: StockState;
+  exchange?: string;
   sortField?: "name" | "sku" | "category" | "buy_price" | "sale_price" | "quantity";
   sortDir?: "asc" | "desc";
 }
@@ -225,6 +230,7 @@ export const products = {
     };
     if (query.search?.trim()) params.search = query.search.trim();
     if (query.category) params.category = query.category;
+    if (query.exchange) params.exchange = query.exchange;
     if (query.stock) params.stock = query.stock;
     return finoraCall({ method: "GET", path: "/inventory/api/products", query: params }, pageSchema);
   },

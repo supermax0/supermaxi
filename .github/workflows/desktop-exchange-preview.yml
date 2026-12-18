@@ -1,0 +1,43 @@
+name: FINORA Desktop exchange preview
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/desktop-exchange-preview.yml'
+      - 'desktop/finora_management/**'
+permissions:
+  contents: read
+jobs:
+  windows:
+    if: github.head_ref == 'feature/desktop-exchange-publication' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: windows-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: desktop/finora_management
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: desktop/finora_management
+          sparse-checkout-cone-mode: false
+      - name: Clear ephemeral checkout metadata
+        working-directory: .
+        shell: bash
+        run: |
+          rm -rf .git
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --no-audit --no-fund
+      - name: Use default preview icon when local branding is absent
+        run: |
+          if (!(Test-Path build/icon.ico)) {
+            node -e "const f='electron-builder.win10.json';const c=require('./'+f);delete c.win.icon;for(const k of ['installerIcon','uninstallerIcon','installerHeaderIcon']) delete c.nsis[k];require('fs').writeFileSync(f,JSON.stringify(c))"
+          }
+      - run: npm run dist:win10 -- --publish never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Finora-Desktop-Exchange-Windows-x64
+          path: desktop/finora_management/release/win10-11/*.exe
+          if-no-files-found: error
+          retention-days: 7

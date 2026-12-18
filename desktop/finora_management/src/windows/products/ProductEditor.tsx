@@ -50,6 +50,7 @@ interface FormState {
   salePrice: number;
   exchangePrice: number;
   posVisible: boolean;
+  exchangeVisible?: boolean;
   storeVisible: boolean;
   lowStock: number;
   category: string;
@@ -87,6 +88,7 @@ function fromDetails(p: ProductDetails): FormState {
     salePrice: p.sale_price,
     exchangePrice: p.exchange_sale_price ?? 0,
     posVisible: p.pos_visible,
+    exchangeVisible: p.exchange_visible,
     storeVisible: p.store_visible,
     lowStock: p.low_stock_threshold,
     category: p.category,
@@ -108,6 +110,7 @@ export function changedFields(before: FormState, after: FormState): ProductField
   if (after.salePrice !== before.salePrice) out.sale_price = after.salePrice;
   if (after.exchangePrice !== before.exchangePrice) out.exchange_sale_price = after.exchangePrice;
   if (after.posVisible !== before.posVisible) out.pos_visible = after.posVisible;
+  if (after.exchangeVisible !== before.exchangeVisible || (after.exchangeVisible === false && after.exchangePrice !== before.exchangePrice)) out.exchange_visible = after.exchangeVisible;
   if (after.storeVisible !== before.storeVisible) out.store_visible = after.storeVisible;
   if (after.lowStock !== before.lowStock) out.low_stock_threshold = after.lowStock;
   if (after.category !== before.category) out.category = after.category.trim();
@@ -354,6 +357,7 @@ function StockAdjuster({ product, onDone }: { product: ProductDetails; onDone():
 }
 
 interface ProductEditorProps {
+  exchangeSupported?: boolean;
   target: EditorTarget | null;
   categories: string[];
   brands: string[];
@@ -366,7 +370,7 @@ interface ProductEditorProps {
  * form; edits send only the changed fields, so specs, gallery, delivery fees
  * and colours set on the web stay intact.
  */
-export function ProductEditor({ target, categories, brands, serverUrl, onClose }: ProductEditorProps) {
+export function ProductEditor({ exchangeSupported, target, categories, brands, serverUrl, onClose }: ProductEditorProps) {
   const queryClient = useQueryClient();
   const canEditPrice = useCan("edit_price");
   const canAdjustStock = useCan("edit_current_stock");
@@ -505,6 +509,8 @@ export function ProductEditor({ target, categories, brands, serverUrl, onClose }
   const save = useMutation({
     mutationFn: async (addAnother: boolean) => {
       if (!canMutate()) throw new Error("لا يمكن الحفظ بدون اتصال بـ FINORA.");
+      if (form.exchangeVisible && !form.exchangePrice && (form.exchangeVisible !== initial.exchangeVisible || initial.exchangePrice > 0))
+        throw new Error("أدخل فرق الاستبدال أو أوقف عرض الاستبدال.");
       const upload = image ? { name: image.name, type: image.type, data: image.data } : undefined;
       const colorImages: ColorImageChange[] = Object.entries(colorPhotos).map(([name, photo]) => ({
         name,
@@ -526,6 +532,7 @@ export function ProductEditor({ target, categories, brands, serverUrl, onClose }
             sale_price: form.salePrice,
             exchange_sale_price: form.exchangePrice,
             pos_visible: form.posVisible,
+            exchange_visible: exchangeSupported && canEditPrice && form.exchangePrice > 0 ? !!form.exchangeVisible : undefined,
             store_visible: form.storeVisible,
             low_stock_threshold: form.lowStock,
             category: form.category.trim(),
@@ -929,6 +936,26 @@ export function ProductEditor({ target, categories, brands, serverUrl, onClose }
                         disabled={priceLocked || !settingsSupported || !exchangeEnabled}
                       />
                     </Labeled>
+                    {exchangeEnabled && exchangeSupported && (
+                      <div className="mt-3 rounded-lg border border-line p-3">
+                        <label className="flex items-center gap-2 text-sm font-semibold">
+                          <input
+                            type="checkbox"
+                            checked={form.exchangeVisible === true}
+                            disabled={!canEditPrice || !settingsSupported || (editId !== null && details.data?.exchange_visible === undefined)}
+                            onChange={(event) => set("exchangeVisible", event.target.checked)}
+                          />
+                          عرض ضمن عروض الاستبدال
+                        </label>
+                        <p className="mt-1 text-xs text-ink-soft">
+                          {editId !== null && details.data?.exchange_visible === undefined
+                            ? "تحديث السيرفر مطلوب للتحكم بعروض الاستبدال."
+                            : form.exchangeVisible && !form.exchangePrice
+                              ? "أدخل فرق الاستبدال قبل الحفظ."
+                              : "للشاشات فقط. يظهر العرض عند توفر المخزون حتى لو كان البيع العادي مخفياً."}
+                        </p>
+                      </div>
+                    )}
                     {!exchangeEnabled && (
                       <p className="mt-2 text-xs text-ink-soft">ميزة الاستبدال غير مفعّلة لهذه الشركة.</p>
                     )}
