@@ -16,8 +16,10 @@ jobs:
       run:
         working-directory: desktop/finora_management
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
+          sparse-checkout: desktop/finora_management
+          sparse-checkout-cone-mode: false
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
