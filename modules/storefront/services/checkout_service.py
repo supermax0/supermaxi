@@ -140,6 +140,10 @@ class StorefrontCheckoutService:
         defer_stock = deferred_stock_enabled()
         stock_check = check_stock_rows(stock_rows, preferred_branch_id=preferred_branch_id) if not defer_stock else None
 
+        exchange_note = form_data.get("_store_exchange", "") if any(
+            row.get("sale_mode") == "exchange" for row in cart_items
+        ) else ""
+        marker = "استبدال من المتجر | " if exchange_note else ""
         invoice = Invoice(
             customer_id=customer.id,
             customer_name=customer.name,
@@ -151,8 +155,8 @@ class StorefrontCheckoutService:
             status="تم الطلب",
             payment_status="غير مسدد",
             note=(
-                f"طلب من متجر المنتجات | COD | city={city} | "
-                f"shipping={shipping_fee} | discount={discount_amount} | notes={notes}"
+                f"طلب من متجر المنتجات | COD | {marker}city={city} | "
+                f"shipping={shipping_fee} | discount={discount_amount} | notes={exchange_note or notes}"
             ),
             created_at=datetime.utcnow(),
             stock_is_deducted=False,

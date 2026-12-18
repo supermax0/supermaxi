@@ -1,0 +1,70 @@
+{% extends "storefront_v2/base.html" if sf_v2 else "storefront/luxury_layout.html" %}
+{% block title %}استبدال الشاشات | {{ store_design.store_name }}{% endblock %}
+{% block content %}
+<style>
+.ex-shop{max-width:1160px;margin:20px auto;padding:0 14px 80px;line-height:1.7;color:#102842}
+.ex-shop *{box-sizing:border-box}
+.ex-intro{padding:clamp(18px,4vw,44px);background:linear-gradient(120deg,#08645e,#102842);border-radius:22px;color:white}
+.ex-intro h1{font-size:clamp(24px,4vw,40px);color:white;margin:0 0 10px}
+.ex-intro ol{padding-right:20px;margin:0}
+.ex-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:16px}
+.ex-list article,.ex-shop dialog{background:white;color:#102842;border:1px solid #d6e2ec;border-radius:18px;padding:18px}
+.ex-list article{display:flex;flex-direction:column;gap:8px}
+.ex-list img{width:100%;height:175px;object-fit:contain}
+.ex-list h3{font-size:18px;margin:0}
+.ex-list strong{color:#00685b;font-size:21px;margin-top:auto}
+.ex-shop button,.ex-shop input,.ex-shop select{font:inherit;padding:10px;border:1px solid #c2d0da;border-radius:12px;background:white;color:#102842;width:100%}
+.ex-shop button{background:#08645e;border:0;cursor:pointer;color:white;font-weight:bold}
+.ex-shop dialog{width:min(94vw,460px);max-height:92dvh;margin:auto;overflow:auto}
+.ex-shop dialog::backdrop{background:#0c203ab0}
+.ex-shop label{display:block;margin:10px 0}
+.ex-shop .ex-close{float:left;width:38px;padding:4px;background:#e6f1f5;color:#102842}
+.ex-shop [role=alert]{background:#fff0e6;color:#842e00;padding:16px}
+</style>
+<div class="ex-shop" dir="rtl">
+{% if error %}<p role="alert">{{ error }}</p>{% endif %}
+<section class="ex-intro">
+<h1>بدّل شاشتك المكسورة بجديدة</h1>
+<ol><li>اختار شاشة وشوف الفرق اللي تدفعه ويّا تسليم القديمة.</li>
+<li>حدّد حجم شاشتك وحالتها واختار الاستبدال بالمنزل أو بالمعرض.</li>
+<li>احتفظ برقم الطلب. نتصل بيك حتى نأكد قبول الشاشة والمبلغ والموعد قبل التسليم.</li></ol>
+</section>
+<h2>الشاشات المتاحة للاستبدال</h2>
+<div class="ex-list">
+{% for screen in screens %}
+<article>
+{% if screen.image_url %}<img src="{{ screen.image_url }}" alt="{{ screen.name }}" loading="lazy">{% endif %}
+<h3>{{ screen.name }}</h3>
+{% if screen.short_specs %}<small>{{ screen.short_specs }}</small>{% endif %}
+<strong>فرق الاستبدال {{ "{:,}".format(screen.exchange_sale_price) }} د.ع</strong>
+<button type="button" onclick="document.getElementById('ex-{{ loop.index }}').showModal()">احجز الاستبدال</button>
+<dialog id="ex-{{ loop.index }}" aria-label="حجز استبدال">
+<button type="button" class="ex-close" aria-label="إغلاق" onclick="this.closest('dialog').close()">×</button>
+<h3>{{ screen.name }}</h3>
+<strong>{{ "{:,}".format(screen.exchange_sale_price) }} د.ع</strong>
+<form method="post" onsubmit="this.querySelector('button').disabled=true">
+<input type="hidden" name="token" value="{{ token }}">
+{% if csrf_token is defined %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endif %}
+<input type="hidden" name="product_id" value="{{ screen.id }}">
+<input type="hidden" name="quote" value="{{ screen.exchange_sale_price }}">
+{% if screen.has_colors %}<label>اللون<select name="color" required>
+{% for c in screen.colors if c.get('available_qty',c.get('qty',0))|int > 0 %}<option>{{ c.name }}</option>{% endfor %}
+</select></label>{% endif %}
+<label>حجم الشاشة القديمة بالبوصة<input name="old_size" type="number" min="1" max="300" placeholder="مثلاً 42" required></label>
+<label>حالة الشاشة<select name="condition" required><option value="">اختار الحالة</option><option>مكسورة</option><option>لا تعمل</option><option>عطل آخر</option></select></label>
+<label>طريقة الاستبدال<select name="method"><option>المنزل</option><option>المعرض</option></select></label>
+<label>الاسم<input name="customer_name" autocomplete="name" required maxlength="80" value="{{ store_account.customer.name if store_account and store_account.customer else '' }}"></label>
+<label>الموبايل<input name="phone" type="tel" dir="ltr" autocomplete="tel" required maxlength="20" placeholder="07XXXXXXXXX" value="{{ store_account.phone if store_account else '' }}"></label>
+<label>المحافظة<input name="city" required minlength="2" maxlength="45" list="ex-cities"></label>
+<label>عنوانك وأقرب نقطة دالة<input name="address" required minlength="5" maxlength="150"></label>
+<button type="submit">إرسال طلب الاستبدال</button>
+</form>
+</dialog>
+</article>
+{% else %}
+<p>حالياً ماكو شاشات متوفرة للاستبدال. <a href="{{ url_for('storefront.store_index',tenant_slug=shop_tenant_slug) }}">ارجع للمتجر</a></p>
+{% endfor %}
+</div>
+<datalist id="ex-cities">{% for city in store_provinces %}<option value="{{ city }}">{% endfor %}</datalist>
+</div>
+{% endblock %}

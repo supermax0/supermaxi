@@ -579,6 +579,8 @@ def _orders_data_query(page_type):
     cities = [value.strip() for value in request.args.getlist("city") if value.strip()]
     if cities:
         q = q.filter(Customer.city.in_(cities))
+    if request.args.get("store_exchange") == "1":
+        q = q.filter(Invoice.note.startswith("طلب من متجر المنتجات | COD | استبدال من المتجر |"))
     if request.args.get("status"):
         q = q.filter(Invoice.status == request.args["status"])
     if request.args.get("payment"):
