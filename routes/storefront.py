@@ -1691,13 +1691,29 @@ def tracking_page(tenant_slug: str):
 def _exchange_screens(slug):
     shared = _catalog_page.has_shared_installment_catalog()
     query = _catalog_page._shared_installment_query() if shared else _catalog_page._storefront_visible_query()
+    from modules.storefront.services.product_presenter import product_meta
+
+    seen = set()
     for row in query.filter(Product.exchange_sale_price > 0).all():
         product = row.product if shared else row
+        override = product_meta(product).get("exchange_visible")
+        if override is False:
+            continue
+        seen.add(product.id)
         card = product_card(product, slug, catalog_item=row if shared else None)
         category = str(card.get("category") or "")
-        if not re.search(r"شاش|تلفزيون|تلفاز|تلفزيونات|\btvs?\b|television", category, re.I):
+        if override is not True and not re.search(r"شاش|تلفزيون|تلفاز|تلفزيونات|\btvs?\b|television", category, re.I):
             continue
         if card.get("has_exchange_sale") and card.get("is_available"):
+            yield card
+
+    # Explicit exchange-only listings use the public branch's inventory, never the normal cart.
+    for product in Product.query.filter(Product.active.is_(True), Product.exchange_sale_price > 0).all():
+        if product.id in seen or product_meta(product).get("exchange_visible") is not True:
+            continue
+        card = product_card(product, slug)
+        if card.get("has_exchange_sale") and int(card.get("stock") or 0) > 0:
+            card.update(exchange_only=True, is_available=True, url="")
             yield card
 
 
@@ -1748,7 +1764,8 @@ def exchange_page(tenant_slug):
     if not card.get("has_colors"):
         color = ""
     product = Product.query.get(card["id"])
-    if not cash_store_product_is_visible(product):
+    # card was selected from a freshly evaluated list, including exchange-only products.
+    if not product or not product.active or (not card.get("exchange_only") and not cash_store_product_is_visible(product)):
         return page("لم تعد الشاشة متاحة.")
     try:
         mode, price, _ = resolve_sale_selection(product, {"sale_mode": "exchange", "color": color})
