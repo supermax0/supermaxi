@@ -1686,3 +1686,81 @@ def tracking_page(tenant_slug: str):
         public_track_url=public_track_url,
         **_store_context(slug, cart),
     )
+
+
+def _exchange_screens(slug):
+    shared = _catalog_page.has_shared_installment_catalog()
+    query = _catalog_page._shared_installment_query() if shared else _catalog_page._storefront_visible_query()
+    for row in query.filter(Product.exchange_sale_price > 0).all():
+        product = row.product if shared else row
+        card = product_card(product, slug, catalog_item=row if shared else None)
+        category = str(card.get("category") or "")
+        if not re.search(r"شاش|تلفزيون|تلفاز|تلفزيونات|\btvs?\b|television", category, re.I):
+            continue
+        if card.get("has_exchange_sale") and card.get("is_available"):
+            yield card
+
+
+@storefront_bp.route("/<tenant_slug>/exchange", methods=["GET", "POST"])
+def exchange_page(tenant_slug):
+    from secrets import token_urlsafe
+    from utils.trade_in_service import resolve_sale_selection, TradeInError
+    slug = _resolved_shop_slug(tenant_slug)
+    if slug != "super":
+        abort(404)
+    if request.method == "POST":
+        if not allow_request("store_exchange", limit=12, window_seconds=60):
+            abort(429)
+        if not session.get("super_exchange_token") or session["super_exchange_token"] != request.form.get("token"):
+            return redirect(url_for("storefront.exchange_page", tenant_slug=slug, expired=1))
+    screens = list(_exchange_screens(slug))
+    def page(error=""):
+        session.setdefault("super_exchange_token", token_urlsafe(24))
+        response = current_app.make_response(render_template(
+            "storefront/exchange.html", screens=screens, error=error,
+            token=session["super_exchange_token"], **_store_context(slug, _cart(slug))))
+        response.headers["Cache-Control"] = "private, no-store"
+        return response
+    if request.method == "GET":
+        return page("انتهت صلاحية النموذج. راجع طلباتك قبل الحجز مجدداً." if request.args.get("expired") else "")
+    form = request.form
+    card = next((c for c in screens if c["id"] == form.get("product_id", type=int)), None)
+    if not card or card["exchange_sale_price"] != form.get("quote", type=int):
+        return page("تغيّر السعر أو التوفر. راجع العروض قبل الحجز.")
+    size = form.get("old_size", type=int)
+    condition = form.get("condition")
+    method = form.get("method")
+    if not size or not 1 <= size <= 300 or condition not in ("مكسورة", "لا تعمل", "عطل آخر") or method not in ("المنزل", "المعرض"):
+        return page("تحقق من حجم الشاشة وحالتها وطريقة الاستبدال.")
+    fields = {k: form.get(k, "").strip()[:150] for k in ("customer_name", "phone", "city", "address")}
+    account = _current_store_account(slug)
+    if account and account.customer:
+        fields.update(customer_name=account.customer.name, phone=account.phone)
+    phone = re.sub(r"[\s-]", "", fields["phone"]).translate(str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹", "01234567890123456789"))
+    phone = re.sub(r"^(?:\+?964|00964)", "0", phone)
+    if not re.fullmatch(r"07[0-9]{9}", phone):
+        return page("أدخل رقم موبايل عراقي صحيح يبدأ بـ 07.")
+    fields["phone"] = phone
+    fields["_store_exchange"] = f"الشاشة القديمة {size} بوصة · {condition} · الاستبدال في {method}"
+    color = form.get("color", "").strip()
+    if card.get("has_colors") and not any(c["name"] == color and int(c.get("available_qty", c.get("qty", 0)) or 0) > 0 for c in card["colors"]):
+        return page("اختر لوناً متوفراً.")
+    if not card.get("has_colors"):
+        color = ""
+    product = Product.query.get(card["id"])
+    if not cash_store_product_is_visible(product):
+        return page("لم تعد الشاشة متاحة.")
+    try:
+        mode, price, _ = resolve_sale_selection(product, {"sale_mode": "exchange", "color": color})
+    except TradeInError as exc:
+        return page(str(exc))
+    if price != card["exchange_sale_price"]:
+        return page("تغيّر السعر، حدّث الصفحة.")
+    item = dict(card, quantity=1, sale_mode=mode, color=color, price=price, price_iqd=price, line_total=price)
+    fee = 0 if method == "المعرض" else _settings.shipping_fee_for_cart(fields["city"], [item])[0]
+    ok, msg, payload = _checkout.create_invoice_from_cart([item], fields, fee, 0)
+    if not ok:
+        return page(msg)
+    session.pop("super_exchange_token", None)
+    _signal(slug, "order", value=f"inv:{payload['invoice_id']}")
+    return redirect(url_for("storefront.order_success", tenant_slug=slug, invoice_id=payload["invoice_id"]))
