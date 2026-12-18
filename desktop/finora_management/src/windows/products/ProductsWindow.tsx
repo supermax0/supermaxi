@@ -76,6 +76,8 @@ export function ProductsWindow() {
   const [searchText, setSearchText] = useState("");
   const [category, setCategory] = useState("");
   const [stock, setStock] = useState<StockState | "">("");
+  const [exchange, setExchange] = useState("");
+  const [draftExchange, setDraftExchange] = useState("");
   const [draftStock, setDraftStock] = useState<StockState | "">("");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
@@ -95,8 +97,8 @@ export function ProductsWindow() {
   const auditInitialId = auditTarget?.scope === stockScope ? auditTarget.id : null;
 
   const query = useMemo<ProductsQuery>(
-    () => ({ page, pageSize, search, category: category || undefined, stock: stock || undefined }),
-    [page, pageSize, search, category, stock],
+    () => ({ page, pageSize, search, exchange: exchange || undefined, category: category || undefined, stock: stock || undefined }),
+    [page, pageSize, search, category, stock, exchange],
   );
   // Refreshed on focus and after stock-moving operations (order status, returns, purchase cancel).
   const list = useQuery({
@@ -241,7 +243,12 @@ export function ProductsWindow() {
         id: "name",
         header: "اسم المنتج",
         width: "24%",
-        cell: (row) => <span className="line-clamp-2 font-semibold leading-snug">{row.name}</span>,
+        cell: (row) => (
+          <div className="min-w-0">
+            <span className="line-clamp-2 font-semibold leading-snug">{row.name}</span>
+            {row.exchange_status && <span className="block truncate text-xs text-ink-soft" title={row.exchange_status}>{row.exchange_status}</span>}
+          </div>
+        ),
       },
       {
         id: "image",
@@ -473,10 +480,22 @@ export function ProductsWindow() {
               </div>
             )}
             <FilterPanel
-              activeCount={stock ? 1 : 0}
-              onApply={() => pickStock(draftStock)}
-              onClear={() => pickStock("")}
+              activeCount={Number(!!stock) + Number(!!exchange)}
+              onApply={() => { setExchange(draftExchange); pickStock(draftStock); }}
+              onClear={() => { setExchange(""); setDraftExchange(""); pickStock(""); }}
             >
+              {list.data?.exchange_supported && <Field label="منتجات الاستبدال" wide>
+                <SelectInput
+                  value={draftExchange}
+                  onChange={setDraftExchange}
+                  placeholder="كل المنتجات"
+                  options={[
+                    { value: "all", label: "كل منتجات الاستبدال" },
+                    { value: "live", label: "المعروضة" },
+                    { value: "paused", label: "المتوقفة وسبب التوقف" },
+                  ]}
+                />
+              </Field>}
               <Field label="حالة المخزون" wide>
                 <SelectInput
                   value={draftStock}
@@ -557,6 +576,7 @@ export function ProductsWindow() {
           />
           <ProductEditor
             target={editor}
+            exchangeSupported={list.data?.exchange_supported === true}
             categories={list.data?.categories ?? []}
             brands={list.data?.brands ?? []}
             serverUrl={serverUrl}
