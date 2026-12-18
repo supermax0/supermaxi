@@ -61,7 +61,21 @@
 </div>
 <h2>الشاشات المتاحة للاستبدال</h2>
 <div class="ex-list">
-{% for screen in screens %}
+{# Only group available offers for display. Keep a real product for both links and checkout. #}
+{% set offers = {} %}
+{% for item in screens %}
+  {% set title = clean(item.name)|lower|replace('شاشه','شاشة') %}
+  {% set sku = (item.sku or '')|trim|lower %}
+  {% set model = (item.model or '')|trim|lower %}
+  {% set options = (item.colors or [])|map(attribute='name')|sort|list|tojson %}
+  {% set identity = sku or ((item.specs or [])|tojson, (item.features or [])|tojson, clean(item.long_description or item.description), (item.brand or '')|lower) %}
+  {% set key = (title, model, identity, item.price_iqd, item.exchange_sale_price, options) %}
+  {% set previous = offers.get(key) %}
+  {% if not previous or (item.specs|length, item.stock|int) > (previous.specs|length, previous.stock|int) %}
+    {% set _ = offers.update({key: item}) %}
+  {% endif %}
+{% endfor %}
+{% for screen in offers.values() %}
 <article>
 <a class="ex-link" href="{{ screen.url }}">
 {% if screen.image_url %}<img src="{{ screen.image_url }}" alt="{{ screen.name }}" loading="lazy">{% endif %}
