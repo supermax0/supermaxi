@@ -1,7 +1,7 @@
 name: FINORA Desktop exchange preview
 on:
-  push:
-    branches: ['feature/desktop-exchange-publication']
+  pull_request:
+    branches: [main]
     paths:
       - '.github/workflows/desktop-exchange-preview.yml'
       - 'desktop/finora_management/**'
@@ -9,6 +9,7 @@ permissions:
   contents: read
 jobs:
   windows:
+    if: github.head_ref == 'feature/desktop-exchange-publication' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: windows-latest
     timeout-minutes: 25
     defaults:
