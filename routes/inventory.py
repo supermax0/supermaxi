@@ -1260,7 +1260,13 @@ def add_product_page():
         opened_date = _parse_optional_date(request.form.get("opened_date"))
         batch_number = (request.form.get("batch_number") or "").strip() or None
 
+        if json_reply:
+            error = _exchange_error(request.form, exchange_sale_price)
+            if error:
+                return error
         meta = _meta_from_inventory_add_form(request.form)
+        if json_reply and "exchange_visible" in request.form:
+            meta["exchange_visible"] = request.form["exchange_visible"] == "1"
         meta = _apply_product_media_uploads(meta, request.form, request.files)
 
         edit_raw = (request.form.get("edit_product_id") or "").strip()
@@ -1330,6 +1336,9 @@ def add_product_page():
                 else:
                     p.quantity = new_qty
 
+            old_meta = _load_product_meta(p)
+            if "exchange_visible" in old_meta:
+                meta.setdefault("exchange_visible", old_meta["exchange_visible"])
             p.meta_json = json.dumps(meta, ensure_ascii=False) if meta else None
             db.session.flush()
             if "product_options" in request.form:
@@ -2117,6 +2126,55 @@ def _stock_state(qty: int, threshold: int) -> str:
     return "available"
 
 
+def _exchange_scope():
+    return (getattr(g, "tenant", None) or session.get("tenant_slug")) == "super"
+
+
+def _exchange_error(form, price):
+    if "exchange_visible" not in form:
+        return None
+    if not _exchange_scope() or not check_permission("edit_price"):
+        return jsonify(success=False, error="لا تملك صلاحية إدارة عروض الاستبدال"), 403
+    if form["exchange_visible"] not in ("0", "1"):
+        return jsonify(success=False, error="خيار الاستبدال غير صحيح"), 400
+    if form["exchange_visible"] == "1":
+        if not tenant_feature_enabled("trade_in_sales", default=False):
+            return jsonify(success=False, error="ميزة الاستبدال متوقفة"), 400
+        if not price or price <= 0:
+            return jsonify(success=False, error="أدخل فرق الاستبدال قبل النشر"), 400
+    return None
+
+
+def _exchange_states(products):
+    from routes.storefront import _exchange_screens
+    enabled = tenant_feature_enabled("trade_in_sales", default=False)
+    live = {c["id"] for c in _exchange_screens("super")} if enabled else set()
+    branch = get_default_branch() if independent_branches_enabled() else None
+    states = {}
+    for p in products:
+        flag = _load_product_meta(p).get("exchange_visible")
+        if not p.exchange_sale_price and flag is None:
+            continue
+        if flag is False:
+            reason = "متوقف يدوياً"
+        elif not enabled:
+            reason = "ميزة الاستبدال متوقفة"
+        elif not p.exchange_sale_price:
+            reason = "فرق الاستبدال غير محدد"
+        elif not p.active:
+            reason = "المنتج غير نشط"
+        elif branch and branch.id != p.branch_id:
+            reason = "خارج الفرع الرئيسي"
+        elif p.id in live:
+            reason = "معروض للاستبدال"
+        elif int(p.quantity or 0) <= 0 or flag is True:
+            reason = "لا يتوفر مخزون للمتجر"
+        else:
+            reason = "راجع التصنيف أو فعّل عرض الاستبدال"
+        states[p.id] = (reason == "معروض للاستبدال", reason)
+    return states
+
+
 def _product_api_row(product, qty: int) -> dict:
     threshold = int(product.low_stock_threshold if product.low_stock_threshold is not None else 5)
     return {
@@ -2147,6 +2205,11 @@ def products_api(*, _snapshot=False):
     qty_map = snapshot["product_display_qty_map"]
     rows = [_product_api_row(p, qty_map.get(int(p.id), 0)) for p in snapshot["products"]]
 
+    mode = request.args.get("exchange")
+    if not _snapshot and mode in ("all", "live", "paused") and _exchange_scope():
+        states = _exchange_states(snapshot["products"])
+        rows = [dict(r, exchange_status=states[r["id"]][1]) for r in rows
+                if r["id"] in states and (mode == "all" or states[r["id"]][0] == (mode == "live"))]
     stats = {
         "total": len(rows),
         "available": sum(1 for r in rows if r["stock_state"] == "available"),
@@ -2192,6 +2255,7 @@ def products_api(*, _snapshot=False):
         "categories": categories,
         "brands": brands,
         "branch_scope_label": snapshot["branch_scope_label"],
+        "exchange_supported": _exchange_scope(),
     })
 
 
@@ -2219,6 +2283,9 @@ def product_api_details(product_id):
             "buy_price": int(product.buy_price or 0),
             "sale_price": int(product.sale_price or 0),
             "exchange_sale_price": product.exchange_sale_price,
+            **({"exchange_visible": meta["exchange_visible"] if "exchange_visible" in meta else
+                bool(product.exchange_sale_price and _exchange_states([product]).get(product.id, (False,))[0])}
+               if _exchange_scope() else {}),
             "trade_in_sales_enabled": tenant_feature_enabled("trade_in_sales", default=False),
             "editor_settings_supported": True,
             "pos_visible": product.pos_visible is not False,
@@ -2281,6 +2348,9 @@ def product_api_update(product_id):
     if "exchange_sale_price" in form and exchange_sale_price and not tenant_feature_enabled("trade_in_sales", default=False):
         return jsonify(success=False, error="ميزة الاستبدال غير مفعّلة لهذه الشركة"), 400
 
+    error = _exchange_error(form, exchange_sale_price if "exchange_sale_price" in form else product.exchange_sale_price)
+    if error:
+        return error
     editor_snapshot_fields = (*PRODUCT_SNAPSHOT_FIELDS, "buy_price", "sale_price", "exchange_sale_price", "pos_visible", "store_visible")
     before = snapshot_attrs(product, *editor_snapshot_fields)
     old_name = product.name
@@ -2316,6 +2386,9 @@ def product_api_update(product_id):
         product.active = form.get("active") == "1"
     meta = _load_product_meta(product)
     meta_changed = False
+    if "exchange_visible" in form:
+        meta["exchange_visible"] = form["exchange_visible"] == "1"
+        meta_changed = True
     for key in _DESKTOP_META_KEYS:
         if key in form:
             value = (form.get(key) or "").strip()
