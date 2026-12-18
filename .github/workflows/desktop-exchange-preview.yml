@@ -20,7 +20,13 @@ jobs:
         with:
           sparse-checkout: desktop/finora_management
           sparse-checkout-cone-mode: false
-          persist-credentials: false
+      - name: Remove broken gitlink from ephemeral checkout and clear checkout credentials
+        working-directory: .
+        shell: bash
+        run: |
+          git update-index --force-remove supermaxi
+          git config --local --unset-all includeIf.gitdir:$(git rev-parse --absolute-git-dir).path || true
+          rm -rf .git
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
