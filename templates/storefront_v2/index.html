@@ -33,6 +33,12 @@
 {% set filtering = filters.q or filters.badge or filters.min_price or filters.max_price or filters.availability != 'all' or filters.sort != 'latest' %}
 
 {% if not filtering %}
+{% if shop_tenant_slug == 'super' %}
+<a href="{{ url_for('storefront.exchange_page', tenant_slug=shop_tenant_slug) }}" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px;margin:16px auto;padding:clamp(18px,3vw,32px);max-width:1240px;border-radius:20px;background:linear-gradient(115deg,#08645e,#102842 76%);color:white;text-decoration:none">
+ <span><strong style="display:block;font-size:clamp(21px,3vw,31px);color:white">شاشتك مكسورة؟ بدّلها بجديدة</strong>سلّم شاشتك القديمة وادفع فرق الاستبدال بعد التأكيد.</span>
+ <b style="padding:11px 18px;border-radius:26px;background:#a9f9d8;color:#0d3540">شوف الشاشات واحجز ←</b>
+</a>
+{% endif %}
   {% if badges %}
   <section class="sm-shell sm-quickcats" aria-label="الأقسام الرئيسية">
     {% for badge in badges[:10] %}
