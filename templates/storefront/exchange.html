@@ -77,10 +77,10 @@
 {% endfor %}
 {% for screen in offers.values() %}
 <article>
-<a class="ex-link" href="{{ screen.url }}">
+{% if screen.exchange_only %}<div class="ex-link">{% else %}<a class="ex-link" href="{{ screen.url }}">{% endif %}
 {% if screen.image_url %}<img src="{{ screen.image_url }}" alt="{{ screen.name }}" loading="lazy">{% endif %}
 <h3>{{ clean(screen.name) }}</h3>
-</a>
+{% if screen.exchange_only %}</div>{% else %}</a>{% endif %}
 {% if screen.brand or screen.model or screen.sku %}<small>{{ clean(screen.brand) }} {{ clean(screen.model) }}{% if screen.sku %} · رمز المنتج <bdi>{{ screen.sku }}</bdi>{% endif %}</small>{% endif %}
 {% set description = screen.long_description or screen.description %}
 {% if screen.specs or screen.features or description %}
@@ -93,10 +93,14 @@
 </details>
 {% endif %}
 <div class="ex-prices">
-{% if screen.price_iqd and screen.price_iqd > 0 %}<span>سعر الشراء <bdi>{{ "{:,}".format(screen.price_iqd|int) }} د.ع</bdi></span>{% endif %}
+{% if not screen.exchange_only and screen.price_iqd and screen.price_iqd > 0 %}<span>سعر الشراء <bdi>{{ "{:,}".format(screen.price_iqd|int) }} د.ع</bdi></span>{% endif %}
 <span>فرق الاستبدال <bdi>{{ "{:,}".format(screen.exchange_sale_price) }} د.ع</bdi></span>
 </div>
-<a class="ex-more" href="{{ screen.url }}">صور وتفاصيل المنتج</a>
+{% if screen.exchange_only %}
+<details><summary>صور وتفاصيل المنتج</summary>
+{% for photo in screen.gallery %}<img src="{{ photo }}" alt="{{ screen.name }}" loading="lazy">{% endfor %}
+<p>{{ clean(screen.name) }} · متاحة للاستبدال فقط</p></details>
+{% else %}<a class="ex-more" href="{{ screen.url }}">صور وتفاصيل المنتج</a>{% endif %}
 <button type="button" onclick="document.getElementById('ex-{{ loop.index }}').showModal()">احجز الاستبدال</button>
 <dialog id="ex-{{ loop.index }}" aria-label="حجز استبدال">
 <button type="button" class="ex-close" aria-label="إغلاق" onclick="this.closest('dialog').close()">×</button>
