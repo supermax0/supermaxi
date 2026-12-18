@@ -20,23 +20,69 @@
 .ex-shop label{display:block;margin:10px 0}
 .ex-shop .ex-close{float:left;width:38px;padding:4px;background:#e6f1f5;color:#102842}
 .ex-shop [role=alert]{background:#fff0e6;color:#842e00;padding:16px}
+.ex-shop .ex-list{align-items:start}
+.ex-shop .ex-list article{gap:12px;min-width:0;overflow-wrap:anywhere}
+.ex-shop .ex-link{color:#102842;text-decoration:none}
+.ex-link h3{margin-top:10px}
+.ex-shop summary{cursor:pointer;color:#075e58;font-weight:700;padding:10px 0}
+.ex-shop details{border-block:1px solid #dbe5eb}
+.ex-shop details p,.ex-shop details li{white-space:pre-line;font-size:15px;line-height:1.8;color:#334c60}
+.ex-shop details ul{padding-right:18px}
+.ex-shop .ex-prices{display:grid;gap:4px;padding:12px;background:#eff9f6;border-radius:12px}
+.ex-prices span{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;font-size:14px}
+.ex-prices bdi{white-space:nowrap;font-weight:700}
+.ex-prices span:last-child{color:#00685b;font-weight:700}
+.ex-prices span:last-child bdi{font-size:19px}
+.ex-shop .ex-more{display:block;text-align:center;border:1px solid #08645e;border-radius:12px;padding:9px;color:#08645e;font-weight:bold;text-decoration:none}
+.ex-intro p,.ex-intro li{color:white}
+.ex-intro li+li{margin-top:6px}
+.ex-shop .ex-help{margin:14px 0 26px;padding:0 14px;border:1px solid #d6e2ec;border-radius:14px;background:white}
+.ex-shop .ex-help details{border:0}
+.ex-shop .ex-help details+details{border-top:1px solid #e1eaf0}
+.ex-shop .ex-help p{margin:0 0 14px}
 </style>
+{% macro clean(v) %}{{ (v or '')|striptags|replace('**','')|replace('✅','')|trim }}{% endmacro %}
 <div class="ex-shop" dir="rtl">
 {% if error %}<p role="alert">{{ error }}</p>{% endif %}
 <section class="ex-intro">
 <h1>بدّل شاشتك المكسورة بجديدة</h1>
-<ol><li>اختار شاشة وشوف الفرق اللي تدفعه ويّا تسليم القديمة.</li>
-<li>حدّد حجم شاشتك وحالتها واختار الاستبدال بالمنزل أو بالمعرض.</li>
-<li>احتفظ برقم الطلب. نتصل بيك حتى نأكد قبول الشاشة والمبلغ والموعد قبل التسليم.</li></ol>
+<p>تسلّمنا شاشتك القديمة وتاخذ شاشة جديدة وتدفع الفرق. مثلاً إذا مكتوب «فرق الاستبدال 215,000 د.ع»، فهذا المبلغ اللي تدفعه مقابل الجديدة بعد قبول القديمة، مو خصم ينطرح من سعر الشراء.</p>
+<ol>
+<li><b>اختار الجديدة.</b> افتح تفاصيل الشاشة وشوف الصور والمواصفات وقارن سعر الشراء بفرق الاستبدال.</li>
+<li><b>اضغط «احجز الاستبدال».</b> اكتب حجم شاشتك القديمة بالبوصة وحالتها، حتى لو حجمها يختلف عن الجديدة.</li>
+<li><b>حدّد مكان الاستبدال.</b> اختار المنزل أو المعرض، وكمّل اسمك ورقم الموبايل والمحافظة والعنوان.</li>
+<li><b>أرسل الطلب واحتفظ برقمه.</b> نتصل بيك لمراجعة حالة القديمة وتأكيد القبول والمبلغ والموعد قبل التسليم.</li>
+</ol>
 </section>
+<div class="ex-help">
+<details><summary>أگدر أبدّل شاشة 42 بوصة وأخذ 50؟</summary><p>إي، تگدر تطلب حجم مختلف. اختار شاشة 50 من العروض، وبخانة «حجم الشاشة القديمة» اكتب 42. نأكد لك قبول الاستبدال والفرق بعد مراجعة الطلب.</p></details>
+<details><summary>شلون أعرف حجم شاشتي إذا ما تشتغل؟</summary><p>شوف القياس المكتوب على الكارتون أو الفاتورة. إذا ما تعرفه، تواصل ويانا برقم الموديل المكتوب على الملصق الخلفي قبل الحجز.</p></details>
+<details><summary>شنو يصير يوم الاستبدال؟</summary><p>بالمنزل، ننسّق وياك موعد استلام القديمة وتسليم الجديدة. بالمعرض، تجيب القديمة بالموعد المتفق عليه. بعد مطابقة حالتها تدفع الفرق المتفق عليه وتستلم الجديدة.</p></details>
+</div>
 <h2>الشاشات المتاحة للاستبدال</h2>
 <div class="ex-list">
 {% for screen in screens %}
 <article>
+<a class="ex-link" href="{{ screen.url }}">
 {% if screen.image_url %}<img src="{{ screen.image_url }}" alt="{{ screen.name }}" loading="lazy">{% endif %}
-<h3>{{ screen.name }}</h3>
-{% if screen.short_specs %}<small>{{ screen.short_specs }}</small>{% endif %}
-<strong>فرق الاستبدال {{ "{:,}".format(screen.exchange_sale_price) }} د.ع</strong>
+<h3>{{ clean(screen.name) }}</h3>
+</a>
+{% if screen.brand or screen.model or screen.sku %}<small>{{ clean(screen.brand) }} {{ clean(screen.model) }}{% if screen.sku %} · رمز المنتج <bdi>{{ screen.sku }}</bdi>{% endif %}</small>{% endif %}
+{% set description = screen.long_description or screen.description %}
+{% if screen.specs or screen.features or description %}
+<details><summary>مواصفات الشاشة</summary>
+{% if screen.specs or screen.features %}<ul>
+{% for spec in screen.specs %}<li><b>{{ clean(spec.label) }}</b> · {{ clean(spec.value) }}</li>{% endfor %}
+{% for feature in screen.features %}<li>{{ clean(feature) }}</li>{% endfor %}
+</ul>{% endif %}
+{% if description %}<p>{{ clean(description) }}</p>{% endif %}
+</details>
+{% endif %}
+<div class="ex-prices">
+{% if screen.price_iqd and screen.price_iqd > 0 %}<span>سعر الشراء <bdi>{{ "{:,}".format(screen.price_iqd|int) }} د.ع</bdi></span>{% endif %}
+<span>فرق الاستبدال <bdi>{{ "{:,}".format(screen.exchange_sale_price) }} د.ع</bdi></span>
+</div>
+<a class="ex-more" href="{{ screen.url }}">صور وتفاصيل المنتج</a>
 <button type="button" onclick="document.getElementById('ex-{{ loop.index }}').showModal()">احجز الاستبدال</button>
 <dialog id="ex-{{ loop.index }}" aria-label="حجز استبدال">
 <button type="button" class="ex-close" aria-label="إغلاق" onclick="this.closest('dialog').close()">×</button>
